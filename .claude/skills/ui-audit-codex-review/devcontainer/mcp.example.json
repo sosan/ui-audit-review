@@ -1,0 +1,12 @@
+{
+  "_comment": "Copy to .mcp.json in the project (or merge into ~/.claude.json). Verify flags with: npx -y chrome-devtools-mcp@latest --help",
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest", "--headless", "--isolated"],
+      "env": {
+        "CHROME_PATH": "/usr/bin/chromium"
+      }
+    }
+  }
+}

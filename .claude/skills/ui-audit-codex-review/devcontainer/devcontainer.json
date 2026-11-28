@@ -1,0 +1,21 @@
+{
+  "name": "ui-audit-codex-review",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "remoteUser": "node",
+  "runArgs": ["--shm-size=1g"],
+  "containerEnv": {
+    "CHROME_PATH": "/usr/bin/chromium",
+    "PUPPETEER_SKIP_DOWNLOAD": "1"
+  },
+  "mounts": [
+    "source=${localEnv:HOME}/.claude,target=/home/node/.claude,type=bind,consistency=cached"
+  ],
+  "postCreateCommand": "python3 .claude/skills/ui-audit-codex-review/scripts/preflight.py || true",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-vscode.live-server"]
+    }
+  }
+}
