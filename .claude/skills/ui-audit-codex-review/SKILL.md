@@ -5,9 +5,14 @@ description: Read-only web UI audit combining Chrome DevTools MCP evidence, axe,
 
 # UI audit with independent Codex review
 
-Audit `<site or app>` at `<URL>` using source at `<repo path>`. **Do not change
-application code.** This skill is web-only; route `ios`, `android`, `adaptive`,
-Electron-native or Tauri-native work to the appropriate native audit path.
+Audit `<site or app>` using source at `<repo path>`. **Do not change application
+code.** The skill supports two explicit modes:
+
+- `web` (default): browser evidence through Chrome DevTools MCP, axe and traces.
+- `ios`, `android` or `adaptive`: source-level native audit using the platform
+  references; no browser tooling, Lighthouse.
+
+Electron-native or Tauri-native work needs its own desktop audit path.
 
 The audit has two independent evidence streams, reconciled only after both run:
 
@@ -49,7 +54,8 @@ Then scaffold the output directory:
 
 ```bash
 node .claude/skills/ui-audit-codex-review/scripts/new-audit.mjs \
-  <slug> --target "<what is being audited>" --repo <repo path> --url <URL>
+  <slug> --target "<what is being audited>" --repo <repo path> \
+  --platform web|ios|android|adaptive [--url <URL>]
 ```
 
 This creates `audits/<slug>-<YYYYMMDD>/` with `audit.json`, `scope.md`,
@@ -60,6 +66,10 @@ Preflight reports Node, Chromium, Lighthouse, axe, Codex CLI, Orca and `jq`.
 Browser MCP availability cannot be detected from the shell. The preferred tool
 suffixes are listed in `references/browser-mcp.md`; this session may expose them
 as `mcp__plugin_ecc_chrome-devtools__*` rather than `mcp__chrome-devtools__*`.
+
+For native mode, read `references/native-rubric.md` plus `references/ios.md`,
+`references/android.md`, or both for `adaptive` before scoring. Do not run or
+report Chrome MCP, Lighthouse for a native audit.
 
 Tool matrix:
 

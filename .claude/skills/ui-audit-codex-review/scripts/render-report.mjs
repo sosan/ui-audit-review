@@ -19,7 +19,8 @@ import { fileURLToPath } from 'node:url';
 import {
   loadAudit,
   validate,
-  DIMENSIONS,
+  dimensionsFor,
+  isNativeAudit,
   DIMENSION_LABELS,
   bandFor,
   totalScore,
@@ -301,6 +302,7 @@ function findingRow(finding) {
         <dt>What happens</dt><dd>${esc(finding.what)}</dd>
         ${steps.length ? `<dt>Steps</dt><dd><ol>${steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol></dd>` : ''}
         <dt>Fix</dt><dd>${esc(finding.fix)}</dd>
+        ${finding.guideline ? `<dt>Guideline</dt><dd><code>${esc(finding.guideline)}</code></dd>` : ''}
         <dt>Evidence</dt><dd>${evidenceList(finding.evidence)}</dd>
         <dt>Verified</dt><dd>${esc(finding.verified)}</dd>
         <dt>Found by</dt><dd>${esc(finding.found_by)}${finding.legacy_severity ? ` <span class="tag">reported as ${esc(finding.legacy_severity)}</span>` : ''}</dd>`;
@@ -435,13 +437,17 @@ function masthead(audit, meta) {
 
 function headerBlock(audit, meta) {
   const urls = Array.isArray(audit.urls) ? audit.urls : [];
+  const native = isNativeAudit({ audit });
+  const labelAppearance = (value) => ({ day: 'Day', night: 'Night', light: 'Light', dark: 'Dark', both: 'Both' }[value] || value);
+  const labelSize = (value) => value.replace('x', '×');
   const metaItems = [
     ['Target', esc(audit.target || '')],
-    ['URL', urls.length ? urls.map((url) => `<a href="${esc(url)}">${esc(url)}</a>`).join('<br>') : '—'],
+    ...(!native ? [['URL', urls.length ? urls.map((url) => `<a href="${esc(url)}">${esc(url)}</a>`).join('<br>') : '—']] : []),
     ['Source', audit.repo ? `<code>${esc(audit.repo)}</code>${audit.commit ? ` @ <code>${esc(audit.commit)}</code>` : ''}` : '—'],
+    ['Platform', esc(audit.platform || 'web')],
     ['Standard', esc(audit.standard || '')],
-    ['Themes', (audit.themes || []).map((theme) => (theme === 'day' ? 'Day' : 'Night')).join(' · ') || '—'],
-    ['Viewports', (audit.viewports || []).map((vp) => esc(vp.replace('x', '×'))).join(' · ') || '—'],
+    [native ? 'Appearance' : 'Themes', (audit.themes || []).map(labelAppearance).join(' · ') || '—'],
+    [native ? 'Sizes' : 'Viewports', (audit.viewports || []).map(labelSize).join(' · ') || '—'],
     ['Auditor', esc(audit.auditor || 'Claude')],
     ['Tools', esc(audit.tools || '—')],
   ];
@@ -455,15 +461,18 @@ function headerBlock(audit, meta) {
   </section>`;
 }
 
-function verdictSection(integrity) {
+function verdictSection(integrity, native) {
   const pass = integrity.verdict === 'pass';
   const evidence = Array.isArray(integrity.evidence) ? integrity.evidence.filter(Boolean) : [];
+  const title = native ? 'Platform conformance' : 'Implementation integrity';
+  const question = native
+    ? 'Does this read as a native app for its target platform, or as a ported website with platform drift?'
+    : 'Does this code express a coherent system of its own, or is it assembled from shortcuts that would fit any product?';
   return `  <section id="verdict">
     <header>
       <p class="eyebrow">01 — start here</p>
-      <h2>Implementation integrity</h2>
-      <p>Does this code express a coherent system of its own, or is it assembled from
-      shortcuts that would fit any product?</p>
+      <h2>${title}</h2>
+      <p>${question}</p>
     </header>
     <div class="card">
       <p style="margin-top:0"><span class="verdict verdict--${pass ? 'pass' : 'fail'}">
@@ -478,14 +487,14 @@ function verdictSection(integrity) {
   </section>`;
 }
 
-function scoreSection(scores, pages, findings) {
-  const total = DIMENSIONS.reduce((sum, dim) => {
+function scoreSection(scores, pages, findings, dimensions, native) {
+  const total = dimensions.reduce((sum, dim) => {
     const entry = scores[dim];
     return sum + (entry && typeof entry.score === 'number' ? entry.score : 0);
   }, 0);
   const band = bandFor(total);
 
-  const rows = DIMENSIONS.map((dim) => {
+  const rows = dimensions.map((dim) => {
     const entry = scores[dim] || {};
     const score = typeof entry.score === 'number' ? entry.score : 0;
     return `        <tr>
@@ -503,7 +512,7 @@ function scoreSection(scores, pages, findings) {
     </header>
     <div class="card" style="display:flex;gap:32px;flex-wrap:wrap;align-items:center;justify-content:space-between">
       <div class="hero">
-        <div class="hero__figure">${total}<span>/${DIMENSIONS.length * 4}</span></div>
+        <div class="hero__figure">${total}<span>/${dimensions.length * 4}</span></div>
         <div class="hero__band"><strong>${esc(band.label)}</strong><br>${esc(band.note)}</div>
       </div>
       <p class="lede" style="margin:0;max-width:34ch;font-size:.875rem">
@@ -645,8 +654,15 @@ function positivesSection(positives) {
   </section>`;
 }
 
-function performanceSection(performance, pages) {
+function performanceSection(performance, pages, native) {
   const rows = Array.isArray(performance.rows) ? performance.rows : [];
+  if (native) {
+    return `  <section id="performance">
+    <header><p class="eyebrow">07 — performance</p><h2>Native performance</h2></header>
+    <div class="callout"><strong>Source-level assessment.</strong> Web Vitals and Lighthouse do not apply to a native app. Record profiler traces, startup measurements, frame data or memory evidence in the findings when available.</div>
+    ${performance.method ? `<p class="lede">${esc(performance.method)}</p>` : ''}
+  </section>`;
+  }
   if (rows.length === 0) {
     return `  <section id="performance">
     <header><p class="eyebrow">07 — performance</p><h2>Performance</h2></header>
@@ -684,15 +700,16 @@ ${performanceTable(rows)}
   </section>`;
 }
 
-function pagesSection(pages, findings) {
+function pagesSection(pages, findings, native) {
   const blocks = pages
     .map((page) => {
       const shots = (page.screenshots || []).map((shot) => {
-        const caption = `${shot.theme === 'day' ? 'Day' : 'Night'} · ${String(shot.viewport).replace('x', '×')}${shot.state ? ` · ${shot.state}` : ''}`;
+        const appearance = { day: 'Day', night: 'Night', light: 'Light', dark: 'Dark' }[shot.theme] || shot.theme;
+        const caption = `${appearance} · ${String(shot.viewport).replace('x', '×')}${shot.state ? ` · ${shot.state}` : ''}`;
         const alt = `${page.title || page.route} — ${caption}`;
         return `        <figure>
           <img src="${esc(shot.path)}" alt="${esc(alt)}" loading="lazy" decoding="async">
-          <figcaption><b>${esc(shot.theme === 'day' ? 'Day' : 'Night')}</b> · ${esc(String(shot.viewport).replace('x', '×'))}${shot.state ? ` · ${esc(shot.state)}` : ''}</figcaption>
+          <figcaption><b>${esc(appearance)}</b> · ${esc(String(shot.viewport).replace('x', '×'))}${shot.state ? ` · ${esc(shot.state)}` : ''}</figcaption>
         </figure>`;
       }).join('\n');
 
@@ -726,10 +743,11 @@ ${shots || '        <p class="lede">No screenshots captured.</p>'}
 
   return `  <section id="pages">
     <header>
-      <p class="eyebrow">08 — page by page</p>
-      <h2>Every page, both themes, both sizes</h2>
-      <p>Screenshots are the state as captured. A control that looks right and behaves
-      wrong is documented in the findings, not here.</p>
+      <p class="eyebrow">08 — ${native ? 'screen by screen' : 'page by page'}</p>
+      <h2>${native ? 'Every screen in scope' : 'Every page, both themes, both sizes'}</h2>
+      <p>${native
+        ? 'Simulator or device captures are optional for a source audit. Behavior that looks right and works wrong is documented in the findings.'
+        : 'Screenshots are the state as captured. A control that looks right and behaves wrong is documented in the findings, not here.'}</p>
     </header>
 ${blocks}
   </section>`;
@@ -741,8 +759,13 @@ function findingsSection(findings) {
     .filter((kind) => KINDS.includes(kind))
     .sort();
   const finders = [...new Set(findings.map((finding) => finding.found_by))].sort();
+  const themes = [...new Set(findings.map((finding) => (finding.affects || {}).theme).filter(Boolean))].sort();
+  const viewports = [...new Set(findings.map((finding) => (finding.affects || {}).viewport).filter(Boolean))].sort();
 
   const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
+  const pretty = (value) => ({
+    day: 'Day', night: 'Night', light: 'Light', dark: 'Dark', both: 'Both',
+  }[value] || String(value).replace('x', '×'));
 
   return `  <section id="findings">
     <header>
@@ -777,18 +800,17 @@ function findingsSection(findings) {
         </select>
       </div>
       <div class="field">
-        <label for="f-theme">Theme</label>
+        <label for="f-theme">Appearance</label>
         <select id="f-theme">
           <option value="">All</option>
-          ${option('day', 'Day')}${option('night', 'Night')}${option('both', 'Both')}
+          ${themes.map((theme) => option(theme, pretty(theme))).join('')}
         </select>
       </div>
       <div class="field">
-        <label for="f-vp">Viewport</label>
+        <label for="f-vp">Size</label>
         <select id="f-vp">
           <option value="">All</option>
-          ${option('1440x900', '1440×900')}${option('390x844', '390×844')}${option('both', 'Both')}
-        </select>
+          ${viewports.map((viewport) => option(viewport, pretty(viewport))).join('')}
       </div>
       <div class="filters__count" id="filter-count" role="status" aria-live="polite">${plural(findings.length, 'finding')}</div>
       <button class="btn" id="filter-reset" type="button">Reset</button>
@@ -862,23 +884,25 @@ function renderHtml({ audit, theme, css, js }) {
   const findings = audit.findings || [];
   const pages = audit.pages || [];
   const patterns = audit.patterns || [];
+  const native = isNativeAudit({ audit });
+  const dimensions = dimensionsFor({ audit });
 
   const body = [
     headerBlock(audit, meta),
-    verdictSection(audit.integrity || {}),
-    scoreSection(audit.scores || {}, pages, findings),
+    verdictSection(audit.integrity || {}, native),
+    scoreSection(audit.scores || {}, pages, findings, dimensions, native),
     summarySection(findings, pages, patterns, audit.codex),
     fixFirstSection(findings),
     patternsSection(patterns),
     positivesSection(audit.positives || []),
-    performanceSection(audit.performance || {}, pages),
-    pagesSection(pages, findings),
+    performanceSection(audit.performance || {}, pages, native),
+    pagesSection(pages, findings, native),
     findingsSection(findings),
     `  <section id="comparison">
     <header>
       <p class="eyebrow">10 — independent review</p>
       <h2>Claude vs Codex</h2>
-      <p>Two reviewers, the same pages and the same source, no shared notes.</p>
+      <p>Two reviewers, the same ${native ? 'screens' : 'pages'} and the same source, no shared notes.</p>
     </header>
 ${comparisonSection(audit.codex || {}, findings)}
   </section>`,
@@ -927,13 +951,16 @@ function renderMarkdown({ audit }) {
   const counts = severityCounts(findings);
   const { total } = totalScore(audit);
   const band = bandFor(total);
+  const native = isNativeAudit({ audit });
+  const dimensions = dimensionsFor({ audit });
   const out = [];
 
   out.push(`# ${audit.title || audit.target || 'UI audit'} — audit`);
   out.push('');
   out.push(`- **Target**: ${audit.target || '—'}`);
-  out.push(`- **URL**: ${(audit.urls || []).join(', ') || '—'}`);
+  if (!native) out.push(`- **URL**: ${(audit.urls || []).join(', ') || '—'}`);
   out.push(`- **Source**: \`${audit.repo || '—'}\`${audit.commit ? ` @ \`${audit.commit}\`` : ''}`);
+  out.push(`- **Platform**: ${audit.platform || 'web'}`);
   out.push(`- **Date**: ${audit.date || '—'}`);
   out.push(`- **Standard**: ${audit.standard || '—'}`);
   out.push(`- **Auditor**: ${audit.auditor || '—'}`);
@@ -941,7 +968,7 @@ function renderMarkdown({ audit }) {
   out.push('');
 
   const integrity = audit.integrity || {};
-  out.push(`## Implementation integrity — ${integrity.verdict === 'pass' ? 'PASS' : 'FAIL'}`);
+  out.push(`## ${native ? 'Platform conformance' : 'Implementation integrity'} — ${integrity.verdict === 'pass' ? 'PASS' : 'FAIL'}`);
   out.push('');
   out.push(integrity.summary || '');
   if (Array.isArray(integrity.evidence) && integrity.evidence.length) {
@@ -956,7 +983,7 @@ function renderMarkdown({ audit }) {
   out.push('');
   out.push('| Dimension | Score | Key finding |');
   out.push('|---|---|---|');
-  for (const dim of DIMENSIONS) {
+  for (const dim of dimensions) {
     const entry = (audit.scores || {})[dim] || {};
     out.push(`| ${DIMENSION_LABELS[dim]} | ${entry.score ?? '—'}/4 | ${entry.key_finding || '—'} |`);
   }
@@ -965,7 +992,7 @@ function renderMarkdown({ audit }) {
   out.push('## Executive summary');
   out.push('');
   out.push(`- Findings: P0 ${counts.P0} · P1 ${counts.P1} · P2 ${counts.P2} · P3 ${counts.P3}`);
-  out.push(`- Pages: ${pages.length} · Patterns: ${(audit.patterns || []).length}`);
+  out.push(`- ${native ? 'Screens' : 'Pages'}: ${pages.length} · Patterns: ${(audit.patterns || []).length}`);
   if (audit.codex && audit.codex.ran === true) {
     const confirmed = (audit.codex.findings || []).filter((entry) => entry.verdict === 'both').length;
     out.push(`- Codex independently confirmed ${confirmed} finding(s)`);
@@ -1013,11 +1040,15 @@ function renderMarkdown({ audit }) {
   }
 
   const perfRows = (audit.performance || {}).rows || [];
-  out.push('## Performance');
+  out.push(native ? '## Native performance' : '## Performance');
   out.push('');
-  out.push((audit.performance || {}).method ? `_${audit.performance.method}_` : '_Method not recorded._');
+  out.push(native
+    ? '_Source-level assessment; browser Web Vitals do not apply._'
+    : ((audit.performance || {}).method ? `_${audit.performance.method}_` : '_Method not recorded._'));
   out.push('');
-  if (perfRows.length) {
+  if (native) {
+    out.push('Record profiler traces, startup measurements, frame data and memory evidence as findings when available.');
+  } else if (perfRows.length) {
     out.push('| Page | Load | LCP | CLS | Long tasks | Bytes | Cached | Interaction |');
     out.push('|---|---|---|---|---|---|---|---|');
     for (const row of perfRows) {

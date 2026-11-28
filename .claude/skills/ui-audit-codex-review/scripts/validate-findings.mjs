@@ -19,19 +19,35 @@ import { join, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const DIMENSIONS = ['accessibility', 'performance', 'theming', 'responsive', 'integrity'];
+export const NATIVE_DIMENSIONS = ['accessibility', 'performance', 'theming', 'conformance', 'adaptivity'];
 export const DIMENSION_LABELS = {
   accessibility: 'Accessibility',
   performance: 'Performance',
   theming: 'Theming',
   responsive: 'Responsive design',
   integrity: 'Implementation integrity',
+  conformance: 'Platform conformance',
+  adaptivity: 'Adaptivity',
 };
+
+export function dimensionsFor(audit) {
+  return audit?.audit?.platform && audit.audit.platform !== 'web'
+    ? NATIVE_DIMENSIONS
+    : DIMENSIONS;
+}
 export const SEVERITIES = ['P0', 'P1', 'P2', 'P3'];
 export const KINDS = [
-  'usability', 'accessibility', 'visual', 'performance', 'theming', 'responsive', 'integrity',
+  'usability', 'accessibility', 'visual', 'performance', 'theming', 'responsive',
+  'integrity', 'conformance', 'adaptivity',
 ];
-export const THEMES = ['day', 'night', 'both'];
-export const VIEWPORTS = ['1440x900', '390x844', 'both'];
+export const THEMES = ['day', 'night', 'light', 'dark', 'both'];
+export const WEB_VIEWPORTS = ['1440x900', '390x844', 'both'];
+export const NATIVE_VIEWPORTS = ['phone', 'tablet', 'both', 'phone-landscape', 'tablet-landscape'];
+export const PLATFORMS = ['web', 'ios', 'android', 'adaptive'];
+
+export function isNativeAudit(audit) {
+  return Boolean(audit?.audit?.platform && audit.audit.platform !== 'web');
+}
 export const FOUND_BY = ['claude', 'codex', 'both'];
 export const VERIFIED = ['source', 'reproduced', 'unverified'];
 export const VERDICTS = ['both', 'claude-only', 'codex-only', 'rejected'];
@@ -51,16 +67,17 @@ export function bandFor(score) {
 
 export function totalScore(audit) {
   const scores = audit.scores || {};
+  const dimensions = dimensionsFor(audit);
   let total = 0;
   let counted = 0;
-  for (const dim of DIMENSIONS) {
+  for (const dim of dimensions) {
     const value = scores[dim] && scores[dim].score;
     if (typeof value === 'number' && Number.isFinite(value)) {
       total += value;
       counted++;
     }
   }
-  return { total, counted, max: counted === DIMENSIONS.length ? 20 : counted * 4 };
+  return { total, counted, max: counted === dimensions.length ? 20 : counted * 4 };
 }
 
 export function severityCounts(findings) {
@@ -118,6 +135,13 @@ export function validate(audit, dir) {
   const warn = (msg) => warnings.push(msg);
 
   const a = audit.audit || {};
+  const native = isNativeAudit(audit);
+  const dimensions = dimensionsFor(audit);
+  const viewportValues = native ? NATIVE_VIEWPORTS : WEB_VIEWPORTS;
+
+  if (!PLATFORMS.includes(a.platform || 'web')) {
+    err(`audit.platform must be web|ios|android|adaptive (got ${a.platform}).`);
+  }
 
   /* identity & scope */
   if (ABSENT(a.slug)) err('audit.slug is required (it must match the directory name).');
@@ -128,7 +152,10 @@ export function validate(audit, dir) {
   if (ABSENT(a.date)) err('audit.date is required (ISO date).');
   if (ABSENT(a.standard)) warn('audit.standard is empty; state the compliance target (default "WCAG 2.2 AA").');
   if (ABSENT(a.repo)) err('audit.repo is required: findings need somewhere to point.');
-  if (!Array.isArray(a.urls) || a.urls.length === 0) warn('audit.urls is empty.');
+  if (!native && (!Array.isArray(a.urls) || a.urls.length === 0)) warn('audit.urls is empty.');
+  if (native && Array.isArray(a.urls) && a.urls.length > 0) {
+    warn('audit.urls is set on a native audit; native source audits have no URL.');
+  }
   if (!Array.isArray(a.not_tested) || a.not_tested.length === 0) {
     err('audit.not_tested is empty. A browser-only audit always has untested ground' +
         ' (screen readers, other engines, signed-in areas). Name it.');
@@ -137,7 +164,7 @@ export function validate(audit, dir) {
 
   /* scores */
   const scores = audit.scores || {};
-  for (const dim of DIMENSIONS) {
+  for (const dim of dimensions) {
     const entry = scores[dim];
     if (!entry) {
       err(`scores.${dim} is missing.`);
@@ -166,13 +193,13 @@ export function validate(audit, dir) {
     if (!ABSENT(page.route)) routes.add(page.route);
 
     const shots = Array.isArray(page.screenshots) ? page.screenshots : [];
-    if (shots.length === 0) warn(`pages[${i}] (${page.route || 'unnamed'}) has no screenshots.`);
+    if (shots.length === 0) warn(`pages[${i}] (${page.route || 'unnamed'}) has no screenshots${native ? ' (optional for source-only native audits)' : ''}.`);
     shots.forEach((shot, j) => {
       const where = `pages[${i}].screenshots[${j}]`;
       if (ABSENT(shot.path)) return err(`${where}.path is required.`);
-      if (!THEMES.includes(shot.theme)) err(`${where}.theme must be day|night (got ${shot.theme}).`);
-      if (!['1440x900', '390x844'].includes(shot.viewport)) {
-        err(`${where}.viewport must be 1440x900|390x844 (got ${shot.viewport}).`);
+      if (!THEMES.includes(shot.theme)) err(`${where}.theme must be day|night|light|dark (got ${shot.theme}).`);
+      if (!viewportValues.includes(shot.viewport)) {
+        err(`${where}.viewport must be one of ${viewportValues.join('|')} (got ${shot.viewport}).`);
       }
       const file = resolveLocal(dir, shot.path);
       if (!existsSync(file)) {
@@ -234,8 +261,12 @@ export function validate(audit, dir) {
     }
 
     const affects = f.affects || {};
-    if (!THEMES.includes(affects.theme)) err(`${where}: affects.theme must be day|night|both.`);
-    if (!VIEWPORTS.includes(affects.viewport)) err(`${where}: affects.viewport must be 1440x900|390x844|both.`);
+    if (!THEMES.includes(affects.theme)) {
+      err(`${where}: affects.theme must be day|night|light|dark|both.`);
+    }
+    if (!viewportValues.includes(affects.viewport)) {
+      err(`${where}: affects.viewport must be one of ${viewportValues.join('|')}.`);
+    }
 
     if (ABSENT(f.what)) err(`${where}: what is required — say what happens, not what is wrong.`);
     if (ABSENT(f.fix)) err(`${where}: fix is required. A finding without a fix is a complaint.`);
@@ -243,6 +274,9 @@ export function validate(audit, dir) {
 
     if (!FOUND_BY.includes(f.found_by)) err(`${where}: found_by must be claude|codex|both.`);
     if (!VERIFIED.includes(f.verified)) err(`${where}: verified must be source|reproduced|unverified.`);
+    if (native && (f.kind === 'conformance' || f.kind === 'adaptivity') && ABSENT(f.guideline)) {
+      err(`${where}: native ${f.kind} findings require guideline (rule:ios-… or rule:android-…).`);
+    }
 
     const steps = Array.isArray(f.steps) ? f.steps : [];
     if (f.verified === 'reproduced' && steps.length === 0) {

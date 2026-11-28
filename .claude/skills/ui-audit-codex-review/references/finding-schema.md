@@ -31,7 +31,8 @@ Read this before Phase 2 and again before Phase 5.
   "slug": "acme-20261126",              // must match the directory name
   "title": "Acme admin console",
   "target": "Acme admin console",       // the user's phrasing
-  "urls": ["https://app.acme.test"],
+  "platform": "web",                    // web | ios | android | adaptive
+  "urls": ["https://app.acme.test"],    // web only; empty for native
   "repo": "/home/me/acme",
   "commit": "abc1234",                  // or null if not a git checkout
   "date": "2026-11-26",                 // ISO, local date
@@ -47,14 +48,18 @@ Read this before Phase 2 and again before Phase 5.
 }
 ```
 
-`not_tested` must be non-empty. An empty coverage list is a claim of total
-coverage, which a browser-only audit never earns.
+`not_tested` must be non-empty. For native audits this should name simulator/device,
+VoiceOver/TalkBack, profiler, orientation, windowing and foldable checks that were
+not run. An empty coverage list is a claim of total coverage, which no source-only
+audit earns.
 
 ### `scores`
 
 Five keys, fixed spelling, each `{ "score": 0–4, "key_finding": "one line" }`:
 
-`accessibility`, `performance`, `theming`, `responsive`, `integrity`.
+Web dimensions are `accessibility`, `performance`, `theming`, `responsive`,
+`integrity`. Native dimensions are `accessibility`, `performance`, `theming`,
+`conformance`, `adaptivity`.
 
 The total, the band and any ranking are computed — never write them by hand.
 
@@ -123,16 +128,19 @@ Core Web Vitals thresholds as reference lines: LCP 2500 ms, CLS 0.1, INP 200 ms.
   "what": "One or two sentences: what happens, in user terms.",
   "steps": ["Open /settings", "Tab to Save", "Press Enter"],
   "fix": "What to change, concretely. No essays.",
+  "guideline": "rule:ios-layout-edge-swipe-back", // optional; required for native guideline findings
   "evidence": "evidence/settings/night-390-focus.png; src/components/SaveButton.tsx:88",
   "found_by": "both",                     // claude | codex | both
   "verified": "reproduced"                // source | reproduced | unverified
 }
 ```
 
-- **`kind`** — `usability` · `accessibility` · `visual` · `performance` · `theming` ·
-  `responsive` · `integrity`.
-- **`affects.theme`** — `day` · `night` · `both`.
-- **`affects.viewport`** — `1440x900` · `390x844` · `both`.
+- **`kind`** — web: `usability` · `accessibility` · `visual` · `performance` ·
+  `theming` · `responsive` · `integrity`. Native adds `conformance` and
+  `adaptivity`; `usability` and `visual` still apply.
+- **`affects.theme`** — `day`/`night` for web, `light`/`dark` for native, or `both`.
+- **`affects.viewport`** — web: `1440x900` · `390x844` · `both`. Native: `phone` ·
+  `tablet` · `phone-landscape` · `tablet-landscape` · `both`.
 - **`evidence`** — one or more refs separated by `;`. Each ref is a path
   (screenshot, axe JSON, trace) or a source location ending in `:line` (or
   `:start-end`).
@@ -140,6 +148,9 @@ Core Web Vitals thresholds as reference lines: LCP 2500 ms, CLS 0.1, INP 200 ms.
   (`file:line` present). `reproduced` = followed the steps and saw it (a
   screenshot or measurement is present). `unverified` = neither.
 - **`steps`** — required for `reproduced`; empty array is fine for `source`.
+- **`guideline`** — a platform rule id (`rule:ios-…`, `rule:android-…`) or a
+  standard (e.g. `WCAG 1.4.3`). Native conformance and adaptivity findings should
+  name the rule they violate so the recommendation is traceable.
 
 **Evidence rule, enforced by validation:** every P0 or P1 needs `verified` set to
 `source` or `reproduced`, and matching evidence — a `:line` source ref, or steps

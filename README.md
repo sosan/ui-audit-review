@@ -45,6 +45,29 @@ python .claude/skills/ui-audit-codex-review/scripts/preflight.py
 El preflight distingue entre herramienta instalada y herramienta autenticada. La
 información de autenticación nunca imprime tokens.
 
+## Modos de auditoría
+
+El modo se elige al crear la auditoría:
+
+```bash
+# Web: URL, Chrome MCP, axe y trazas
+node scripts/new-audit.mjs web-app --platform web --target "Web app" --repo ~/src/app --url https://app.test
+
+# iOS: SwiftUI/UIKit, VoiceOver, HIG, Dynamic Type y safe areas
+node scripts/new-audit.mjs ios-app --platform ios --target "iOS app" --repo ~/src/app
+
+# Android: Compose/Views, TalkBack, Material, IME y window sizes
+node scripts/new-audit.mjs android-app --platform android --target "Android app" --repo ~/src/app
+
+# Adaptive: ambos conjuntos de referencias y adaptividad compartida
+node scripts/new-audit.mjs mobile --platform adaptive --target "Mobile app" --repo ~/src/app
+```
+
+Native mode is source-first: it does not require a URL and does not run Chrome
+MCP, Lighthouse, axe CLI. Simulator/device screenshots,
+VoiceOver/TalkBack captures and profiler traces are optional evidence; if they
+were not run, put them in `audit.not_tested`.
+
 ## Inicio rápido
 
 ```bash
@@ -335,6 +358,8 @@ capturas inexistentes, puntuaciones inválidas y comparaciones Codex incompletas
 ## Referencias
 
 - Skill principal: `SKILL.md`.
+- Rúbrica nativa: `references/native-rubric.md`.
+- Referencia iOS: `references/ios.md`; Android: `references/android.md`.
 - Contrato de datos: `references/finding-schema.md`.
 - Receta Chrome MCP: `references/browser-mcp.md`.
 - Rubrica técnica: `references/technical-rubric.md`.

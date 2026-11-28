@@ -3,7 +3,7 @@
  * new-audit.mjs — scaffold an audit directory with the right shape.
  *
  * Usage:
- *   node new-audit.mjs <slug> --target "<what you are auditing>" --repo <path> [--url <url>] [--root audits]
+ *   node new-audit.mjs <slug> --target "<what you are auditing>" --repo <path> [--platform web|ios|android|adaptive] [--url <url>] [--root audits]
  *
  * Creates:
  *   audits/<slug>-<YYYYMMDD>/
@@ -69,6 +69,56 @@ function today() {
   };
 }
 
+const PLATFORMS = ['web', 'ios', 'android', 'adaptive'];
+
+const NATIVE_SCOPE = (target, platform) => `# Scope — ${target}
+
+Platform: ${platform}
+This is a source audit. No browser tooling applies.
+
+## Target
+
+- Repo:
+- Commit:
+- App target / module:
+- Design system or theme source:
+- Auth or seeded state:
+
+## Surfaces
+
+| Screen | Purpose | States | In scope? |
+|---|---|---|---|
+| | | default, empty, loading, error | yes |
+
+## Platform surfaces
+
+- Navigation structure:
+- Dialogs, sheets, menus:
+- Forms and keyboard/IME behavior:
+- Gestures and system back:
+- Deep links and notifications:
+
+## Sizes and appearances
+
+- [ ] Phone portrait
+- [ ] Phone landscape
+- [ ] Tablet / windowed
+- [ ] Light appearance
+- [ ] Dark appearance
+- [ ] Large text / font scale
+
+## Out of scope
+
+-
+
+## Confirm with the user
+
+- [ ] Screens confirmed
+- [ ] States confirmed
+- [ ] Simulator/device evidence available or explicitly not tested
+- [ ] Out-of-scope list confirmed
+`;
+
 const scopeTemplate = (slug, target) => `# Scope — ${target}
 
 Fill this in before spending time on evidence, and confirm it with the user.
@@ -132,6 +182,11 @@ function main() {
   }
 
   const target = typeof args.target === 'string' ? args.target : slugBase;
+  const platform = typeof args.platform === 'string' ? args.platform : 'web';
+  if (!PLATFORMS.includes(platform)) {
+    console.error(`Unsupported platform "${platform}". Use web, ios, android or adaptive.`);
+    process.exit(2);
+  }
   const repo = typeof args.repo === 'string' ? args.repo : process.cwd();
   const root = typeof args.root === 'string' ? args.root : 'audits';
   const dateParts = typeof args.date === 'string' ? { iso: args.date, stamp: args.date.replace(/-/g, '') } : today();
@@ -151,33 +206,34 @@ function main() {
   }
 
   const urls = Array.isArray(args.url) ? args.url : typeof args.url === 'string' ? [args.url] : [];
+  const isNative = platform !== 'web';
+  const dimensions = isNative
+    ? ['accessibility', 'performance', 'theming', 'conformance', 'adaptivity']
+    : ['accessibility', 'performance', 'theming', 'responsive', 'integrity'];
 
   const seed = {
     audit: {
       slug,
       title: target,
       target,
+      platform,
       urls,
       repo,
       commit: gitCommit(repo),
       date,
       auditor: 'Claude + Codex cross-check',
-      standard: 'WCAG 2.2 AA',
-      themes: ['day', 'night'],
-      viewports: ['1440x900', '390x844'],
+      standard: isNative
+        ? (platform === 'ios' ? 'Apple HIG + iOS accessibility' : 'Material 3 + Android accessibility')
+        : 'WCAG 2.2 AA',
+      themes: isNative ? ['light', 'dark'] : ['day', 'night'],
+      viewports: isNative ? ['phone', 'tablet'] : ['1440x900', '390x844'],
       tools: '',
       scope_in: [],
       scope_out: [],
       not_tested: [],
       method: '',
     },
-    scores: {
-      accessibility: { score: null, key_finding: '' },
-      performance: { score: null, key_finding: '' },
-      theming: { score: null, key_finding: '' },
-      responsive: { score: null, key_finding: '' },
-      integrity: { score: null, key_finding: '' },
-    },
+    scores: Object.fromEntries(dimensions.map((dim) => [dim, { score: null, key_finding: '' }])),
     integrity: { verdict: '', summary: '', evidence: [] },
     pages: [],
     performance: { method: '', rows: [] },
@@ -189,14 +245,21 @@ function main() {
   };
 
   writeFileSync(join(dir, 'audit.json'), `${JSON.stringify(seed, null, 2)}\n`, 'utf8');
-  writeFileSync(join(dir, 'scope.md'), scopeTemplate(slug, target), 'utf8');
+  writeFileSync(
+    join(dir, 'scope.md'),
+    isNative ? NATIVE_SCOPE(target, platform) : scopeTemplate(slug, target),
+    'utf8',
+  );
 
-  const promptTemplate = join(HERE, '..', 'references', 'codex-prompt.template.txt');
+  const promptTemplate = join(
+    HERE, '..', 'references',
+    isNative ? 'native-prompt.template.txt' : 'codex-prompt.template.txt',
+  );
   if (existsSync(promptTemplate)) {
     writeFileSync(join(dir, 'codex', 'prompt.md'), readFileSync(promptTemplate, 'utf8'), 'utf8');
   }
 
-  console.log(`Created ${dir}`);
+  console.log(`Created ${dir} (${platform} audit)`);
   console.log(`  ${join(dir, 'audit.json')}   — the data the report is generated from`);
   console.log(`  ${join(dir, 'scope.md')}      — fill in and confirm with the user`);
   console.log(`  ${join(dir, 'codex', 'prompt.md')} — fill in, then send it to Codex`);

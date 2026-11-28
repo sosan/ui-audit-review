@@ -103,8 +103,9 @@ function saveAudit(file, audit) {
  * contain `<dialog>` or `<img>`, so do not flag every angle bracket.
  */
 const PLACEHOLDERS = [
-  '<site or app', '<url', '<repo path', '<repo>/audits/', '<branch', '<sha',
-  '<route', '<what it does', '<menus', '<empty', '<shared surfaces',
+  '<site or app', '<native app name', '<url', '<repo path', '<repo>/audits/', '<branch', '<sha',
+  '<route', '<what it does', '<menus', '<empty', '<shared surfaces', '<ios | android | adaptive',
+  '<screen>', '<purpose', '<stack>', '<swiftui/uikit', '<compose/views', '<react native', '<flutter',
 ];
 
 function requiredFiles(dir) {

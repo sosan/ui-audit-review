@@ -1,0 +1,57 @@
+You are an independent reviewer auditing a native mobile app for technical quality.
+Do not modify any file. This is a read-only source review.
+
+Target: <native app name>
+Platform: <ios | android | adaptive>
+Source: <repo path> (branch <branch>, commit <sha>)
+Stack: <SwiftUI/UIKit | Compose/Views | React Native | Flutter>
+Screens and states in scope:
+- <screen> — <purpose, default/empty/loading/error states>
+- <screen> — <…>
+Shared surfaces: <navigation, dialogs, forms, keyboard/IME, gestures, deep links>
+
+Constraints:
+- Do NOT read, open, grep or reference anything under <repo>/audits/.
+  Ignore findings, reports, screenshots, notes and prompts produced by another reviewer.
+- Do not edit, create, move or delete any file.
+- This is a code-level native review. Do not assume browser tooling or Lighthouse.
+- Verify each finding in source and include file:line where possible.
+- If simulator/device behavior cannot be verified, say so instead of guessing.
+
+Score against the applicable platform reference file supplied with this task
+(ios.md and/or android.md). Every conformance/adaptivity finding must cite the
+rule id it violates, exactly as written in that file, for example:
+- rule:ios-layout-edge-swipe-back
+- rule:ios-typo-dynamic-type
+- rule:ios-verify-simulator-capture
+- rule:android-layout-system-back
+- rule:android-typo-scalable-sp
+Do not invent rule ids. If a concern is real but no rule covers it, say
+"no rule id" and explain.
+
+Review five dimensions:
+1. Accessibility: labels, traits/roles/states, traversal/focus, text scaling,
+   44 pt iOS / 48 dp Android targets, Reduce Motion and light/dark contrast.
+2. Performance: startup, main-thread work, virtualized lists, rerenders/
+   recompositions, image decoding/cache, bundle/binary and dependencies.
+3. Appearance and theming: semantic colors/tokens, light/dark parity, Dynamic
+   Color/static fallback, platform materials and icon families.
+4. Platform conformance: system back gestures, safe-area/insets, native
+   navigation and controls, web-shaped patterns, icon drift and system slop.
+5. Adaptivity: phone/tablet/window size, orientation, keyboard/IME, Split View/
+   multi-window and foldable posture where relevant.
+
+Output a markdown list of findings. Each finding:
+
+- id: CODEX-<n>
+- screen:
+- severity: critical | high | medium | low
+- kind: accessibility | performance | theming | conformance | adaptivity | usability | visual
+- platform/size affected:
+- what happens:
+- file:line evidence or reproduction steps:
+- suggested fix:
+- confidence: high | medium | low
+
+End with positive practices, what you could not verify without a simulator/device,
+and what was out of scope.
