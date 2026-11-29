@@ -64,9 +64,34 @@ node scripts/new-audit.mjs mobile --platform adaptive --target "Mobile app" --re
 ```
 
 Native mode is source-first: it does not require a URL and does not run Chrome
-MCP, Lighthouse, axe CLI. Simulator/device screenshots,
-VoiceOver/TalkBack captures and profiler traces are optional evidence; if they
-were not run, put them in `audit.not_tested`.
+MCP, Lighthouse or axe CLI. Simulator/device screenshots, VoiceOver/TalkBack
+captures and profiler traces are optional evidence; if they were not run, put
+them in `audit.not_tested`.
+
+## Evidencia nativa
+
+La auditoría se decide sobre el código. `adb` y `xcrun` solo capturan evidencia:
+
+| Plataforma | Herramienta | Captura |
+|---|---|---|
+| Android | `adb` | `adb -s <serial> exec-out screencap -p > evidence/<screen>/<capture>.png` |
+| iOS | `xcrun simctl` | `xcrun simctl io <UDID> screenshot <path>` |
+
+`adb` no aplica a iOS y `xcrun` no existe fuera de macOS. El preflight informa de
+si están instalados y cuántos emuladores/simuladores hay arrancados.
+
+Para apariencia y escalado:
+
+```bash
+adb -s <serial> shell cmd uimode night yes
+adb -s <serial> shell settings get system font_scale
+adb -s <serial> shell settings put system font_scale 1.3   # restaurar después
+
+xcrun simctl ui <UDID> appearance dark
+```
+
+Simulador/emulador dan cobertura de tamaños y apariencias; gestos, postura y
+rendimiento real requieren hardware. Di siempre qué produjo cada evidencia.
 
 ## Inicio rápido
 

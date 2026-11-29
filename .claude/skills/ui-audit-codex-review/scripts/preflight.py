@@ -217,6 +217,32 @@ def main() -> int:
     else:
         say("orca", "not installed (optional Codex transport)")
 
+    # Native evidence tooling (optional: only used to capture screenshots)
+    adb = which("adb") or which("adb.exe")
+    if adb:
+        _, adb_version = run([adb, "version"])
+        status, devices = run([adb, "devices"])
+        attached = 0
+        if status == 0:
+            attached = len([
+                line for line in devices.splitlines()
+                if line.strip() and not line.startswith("List of devices")
+            ])
+        say("adb", f"ok ({first_line(adb_version)}) — {attached} device(s)/emulator(s)")
+    else:
+        say("adb", "not installed (Android emulator/device screenshots unavailable)")
+
+    if IS_MAC:
+        xcrun = which("xcrun")
+        if xcrun:
+            status, booted = run([xcrun, "simctl", "list", "devices", "booted"])
+            count = booted.count("(Booted)") if status == 0 else 0
+            say("xcrun simctl", f"ok — {count} booted simulator(s)")
+        else:
+            say("xcrun simctl", "not found (install Xcode command line tools)")
+    else:
+        say("xcrun simctl", "macOS only (iOS simulator screenshots unavailable here)")
+
     # The skill's own files
     skill_dir = Path(__file__).resolve().parent.parent
     expected = [

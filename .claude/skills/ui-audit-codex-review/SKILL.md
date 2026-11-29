@@ -160,6 +160,17 @@ Native conformance and adaptivity findings must cite the platform rule id in
 `guideline` (for example `rule:ios-layout-edge-swipe-back` or
 `rule:android-layout-system-back`). Never invent a rule id.
 
+Native evidence tooling is optional and platform-specific:
+
+- Android: `adb -s <serial> exec-out screencap -p > evidence/<screen>/<capture>.png`,
+  plus `adb` commands for night mode and font scale. Restore device settings after.
+- iOS: `xcrun simctl io <UDID> screenshot <path>` and `xcrun simctl ui <UDID>
+  appearance dark`. Use the simulator UDID, not a display name.
+
+These tools capture evidence; they do not replace source review or prove physical
+hardware behavior. Record the exact device/emulator and commands in `audit.method`;
+put unavailable hardware, gestures and profiler checks in `audit.not_tested`.
+
 Native conformance comes from the platform references, the source review and
 simulator/emulator evidence. No external detector replaces that judgement, and
 any automated scanner output is a candidate to verify, never a finding on its own.
