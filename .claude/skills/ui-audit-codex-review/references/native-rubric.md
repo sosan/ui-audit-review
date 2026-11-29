@@ -7,9 +7,9 @@ Read the matching platform reference before scoring:
 - `android.md` for Compose/Views/React Native/Flutter on Android.
 - Both for `adaptive`.
 
-This is a source audit. Chrome MCP, Lighthouse do not
-apply. Simulator/device evidence is optional and must be named explicitly when
-available.
+This is a source audit. Chrome MCP, Lighthouse, axe CLI and browser scanners
+do not apply. Simulator/device evidence and profiler traces are optional and must
+be named explicitly when available.
 
 ## Five dimensions, 0–4
 

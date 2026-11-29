@@ -131,8 +131,10 @@ Do not write zero for a metric that was not measured.
 
 ## Phase 3 — technical audit
 
-Review the implementation, not just its appearance. Score each dimension 0–4
-using `references/technical-rubric.md`:
+Pick the rubric by mode. They are not interchangeable.
+
+**Web mode** (`audit.platform: "web"`). Review the implementation, not just its
+appearance, and score each dimension 0–4 using `references/technical-rubric.md`:
 
 1. Accessibility: contrast, motion, ARIA, keyboard/focus, semantics, alt text and forms.
 2. Performance: layout thrashing, expensive animation, image sizing/lazy loading,
@@ -143,8 +145,27 @@ using `references/technical-rubric.md`:
 5. Implementation integrity: repeated shortcuts, design-system drift,
    misleading/decorative content and product-specific coherence.
 
-If `impeccable` exists, its detector is a candidate source only. Verify every hit
-and record false positives. Native projects are out of scope for this skill.
+**Native mode** (`ios`, `android`, `adaptive`). Do not use the web rubric and do not
+score "responsive design" or "implementation integrity". Score the five native
+dimensions in `references/native-rubric.md` against `references/ios.md` and/or
+`references/android.md`:
+
+1. Accessibility (VoiceOver/TalkBack, Dynamic Type/font scale, targets, Reduce Motion).
+2. Performance (startup, main-thread work, list virtualization, rerenders).
+3. Appearance and theming (semantic colors/tokens, dark appearance, platform materials).
+4. Platform conformance (system gestures, insets, native navigation and controls).
+5. Adaptivity (size classes, orientation, keyboard/IME, multitasking, foldables).
+
+Native conformance and adaptivity findings must cite the platform rule id in
+`guideline` (for example `rule:ios-layout-edge-swipe-back` or
+`rule:android-layout-system-back`). Never invent a rule id.
+
+Native conformance comes from the platform references, the source review and
+simulator/emulator evidence. No external detector replaces that judgement, and
+any automated scanner output is a candidate to verify, never a finding on its own.
+
+For web, deterministic scanners (axe, Lighthouse, custom linters) are candidates
+too: verify each hit in context and record confirmed false positives.
 
 ## Phase 4 — blind Codex review
 

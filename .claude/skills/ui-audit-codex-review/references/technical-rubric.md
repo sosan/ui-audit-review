@@ -86,7 +86,10 @@ Look for repeated implementation shortcuts, design-system drift, misleading or d
 
 Desktop apps (Electron, NW.js, CEF, WebView2): launch with a local DevTools port on 127.0.0.1 only, seed state, keep the window on screen, then scan. Tauri on macOS/Linux exposes no CDP: scan the source and say the rendered check did not run.
 
-Optional deterministic detector: if an `impeccable` CLI is installed, run `impeccable detect --url <url> --json` (or `--cdp <port> --target <match> --json`). Treat its output as candidates: verify each in context and report confirmed false positives.
+Deterministic scanners are optional candidate sources for web audits. Verify each
+hit in context and report confirmed false positives; scanner output is never a
+finding by itself. They do not apply to iOS, Android or adaptive source audits;
+use `native-rubric.md` and the platform references instead.
 
 Score: 0 = systemic drift · 1 = major repeated failures · 2 = several verified issues · 3 = minor isolated · 4 = coherent and intentional.
 
@@ -136,4 +139,8 @@ existing artefact) is an error, not a warning.
 
 ## Native projects
 
-`ios` / `android` / `adaptive` are out of scope for this skill. Route to the native audit path and say so in the report.
+This rubric is web-only. For `ios`, `android` or `adaptive`, use
+`references/native-rubric.md` and score against `references/ios.md` and/or
+`references/android.md`. The dimensions are different: accessibility, performance,
+appearance/theming, platform conformance and adaptivity. Chrome MCP, Lighthouse,
+axe CLI and other browser scanners do not apply to a native source audit.
